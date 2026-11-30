@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- C25: la app no envía tráfico en claro. Es la configuración de publicación
+     (release y profile). Android la aplica a la pila de red de Java; la
+     fijación de la clave pública de la API (C27) cubre a dart:io. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
