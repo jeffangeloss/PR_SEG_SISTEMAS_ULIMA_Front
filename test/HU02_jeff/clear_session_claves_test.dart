@@ -40,4 +40,53 @@ void main() {
     expect(prefs.getString('splash_ultima_variante'), 'ensamble');
     expect(prefs.getString('aviso_version_pospuesta'), '2.3.0');
   });
+
+  group('session_code en almacenamiento seguro', () {
+    const seguro = FlutterSecureStorage();
+
+    test('saveCode no escribe session_code en las preferencias', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      FlutterSecureStorage.setMockInitialValues(<String, String>{});
+      final almacen = await StorageService().init();
+
+      await almacen.saveCode('20990003');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('session_code'), isFalse);
+      expect(prefs.getKeys(), isEmpty);
+      expect(await seguro.read(key: 'session_code'), '20990003');
+      expect(await almacen.savedCode, '20990003');
+    });
+
+    test('init migra el session_code de una instalación 2.1.0', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'session_code': '20990003',
+        ...preferenciasDeInterfaz,
+      });
+      FlutterSecureStorage.setMockInitialValues(<String, String>{});
+
+      final almacen = await StorageService().init();
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('session_code'), isFalse);
+      expect(await seguro.read(key: 'session_code'), '20990003');
+      expect(await almacen.savedCode, '20990003');
+      expect(prefs.getString('splash_ultima_variante'), 'ensamble');
+    });
+
+    test('clearSession borra el session_code del almacenamiento seguro', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      FlutterSecureStorage.setMockInitialValues(<String, String>{
+        'session_code': '20990003',
+        'session_token': 'jwt',
+      });
+      final almacen = await StorageService().init();
+
+      await almacen.clearSession();
+
+      expect(await seguro.read(key: 'session_code'), isNull);
+      expect(await almacen.savedCode, isNull);
+      expect(await almacen.savedToken, isNull);
+    });
+  });
 }

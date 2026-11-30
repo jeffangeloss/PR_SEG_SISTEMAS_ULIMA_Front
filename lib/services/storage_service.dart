@@ -33,7 +33,17 @@ class StorageService extends GetxService {
 
   Future<StorageService> init() async {
     _prefs = await SharedPreferences.getInstance();
+    await _migrarCodigoDeSesion();
     return this;
+  }
+
+  /// C11: una instalación 2.1.0 guardó `session_code` en claro en
+  /// shared_preferences. Se pasa al almacenamiento seguro y se borra de ahí.
+  Future<void> _migrarCodigoDeSesion() async {
+    final viejo = _prefs.getString(_kCode);
+    if (viejo == null) return;
+    await _secureStorage.write(key: _kCode, value: viejo);
+    await _prefs.remove(_kCode);
   }
 
   // ── Sesión (código del alumno) ──────────────────────────────────────────────
@@ -45,9 +55,12 @@ class StorageService extends GetxService {
 
   Future<void> clearToken() => _secureStorage.delete(key: _kToken);
 
-  String? get savedCode => _prefs.getString(_kCode);
+  // C11: el código de sesión va en el almacenamiento seguro y no en
+  // shared_preferences, donde con root se leía en claro.
+  Future<String?> get savedCode => _secureStorage.read(key: _kCode);
 
-  Future<void> saveCode(String code) => _prefs.setString(_kCode, code);
+  Future<void> saveCode(String code) =>
+      _secureStorage.write(key: _kCode, value: code);
 
   // ── Setup de carrera/especialidad ───────────────────────────────────────────
 
@@ -208,6 +221,7 @@ class StorageService extends GetxService {
 
   Future<void> clearSession() async {
     await clearToken();
+    await _secureStorage.delete(key: _kCode);
     await _prefs.remove(_kCode);
     await _prefs.remove(_kCareerId);
     await _prefs.remove(_kLegacyCareer);
