@@ -7,7 +7,10 @@ enum SortMode { absenceDesc, absenceAsc, lastNameAsc }
 enum FilterMode { all, impedido, enRiesgo, normal }
 
 class AtRiskStudentsController extends GetxController {
-  final AttendanceRiskService _service = AttendanceRiskService();
+  AtRiskStudentsController({AttendanceRiskService? service})
+    : _service = service ?? AttendanceRiskService();
+
+  final AttendanceRiskService _service;
 
   final RxList<AtRiskStudent> allStudents = <AtRiskStudent>[].obs;
   final RxList<AtRiskStudent> filteredStudents = <AtRiskStudent>[].obs;
@@ -81,8 +84,22 @@ class AtRiskStudentsController extends GetxController {
     _applyFilter();
   }
 
+  /// Exporta el reporte con lo que entrega la API de exportación (C08) y no
+  /// con la lista completa de la pantalla.
   Future<void> exportCsv() async {
-    await _service.exportCsv(allStudents, courseName.value, sectionCode.value);
+    try {
+      final filas = await _service.fetchExport(_sectionId);
+      await _service.exportCsv(filas, courseName.value, sectionCode.value);
+    } catch (e) {
+      debugPrint('Error exporting at-risk students: $e');
+      Get.snackbar(
+        'Error',
+        'No se pudo exportar el reporte',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    }
   }
 
   Future<bool> notifyStudents() async {

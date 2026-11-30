@@ -8,7 +8,9 @@ import 'package:ulima_plus/models/at_risk_student_model.dart';
 import 'api_client.dart';
 
 class AttendanceRiskService {
-  final ApiClient _api = ApiClient();
+  AttendanceRiskService({ApiClient? api}) : _api = api ?? ApiClient();
+
+  final ApiClient _api;
 
   Future<List<AtRiskStudent>> fetchAttendanceRisk(String sectionId) async {
     final data = await _api.getJson(
@@ -26,6 +28,19 @@ class AttendanceRiskService {
     );
   }
 
+  /// Los alumnos para el reporte (C08). La API entrega solo a los impedidos y
+  /// en riesgo, con las columnas mínimas, y solo al profesor titular (C10).
+  Future<List<AtRiskStudent>> fetchExport(String sectionId) async {
+    final data = await _api.postJson(
+      '/attendance-risk/sections/$sectionId/attendance-risk/export',
+      body: {},
+    );
+    final List<dynamic> rawStudents = data['students'] ?? [];
+    return rawStudents
+        .map((s) => AtRiskStudent.fromJson(Map<String, dynamic>.from(s as Map)))
+        .toList();
+  }
+
   Future<bool> notifyStudents(String sectionId) async {
     try {
       await _api.postJson(
@@ -39,12 +54,27 @@ class AttendanceRiskService {
     }
   }
 
+  /// Un campo CSV según RFC 4180: entre comillas si lleva coma, comillas o
+  /// salto de línea, y con las comillas duplicadas.
+  static String _campo(String valor) {
+    if (!valor.contains(RegExp(r'[",\r\n]'))) return valor;
+    return '"${valor.replaceAll('"', '""')}"';
+  }
+
+  /// Arma el CSV con las filas de la API de exportación (C08), solo con
+  /// código, apellidos, nombres, porcentaje de ausencia y estado.
   Future<void> exportCsv(List<AtRiskStudent> students, String courseName, String sectionCode) async {
     final buffer = StringBuffer();
-    buffer.writeln('Codigo,Apellidos,Nombres,Ciclo,Horas Ausentes,Total Horas,% Ausencia,Estado');
+    buffer.writeln('Codigo,Apellidos,Nombres,% Ausencia,Estado');
     for (final s in students) {
       buffer.writeln(
-        '${s.code},${s.lastName},${s.firstName},${s.currentLevel ?? ""},${s.absentHours},${s.totalHours},${s.absencePercentage?.toStringAsFixed(1) ?? ""},${s.statusLabel}',
+        [
+          s.code,
+          s.lastName,
+          s.firstName,
+          s.absencePercentage?.toStringAsFixed(1) ?? '',
+          s.statusLabel,
+        ].map(_campo).join(','),
       );
     }
 

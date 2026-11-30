@@ -5,9 +5,15 @@
 //
 // Se valida la SALIDA observable por el docente al tocar "Exportar CSV":
 //   · nombre del archivo compartido: Ausencias_<Curso>_S<sección>.csv
-//   · encabezado de 8 columnas
-//   · una fila por alumno con % (1 decimal) y la etiqueta de estado
+//   · encabezado de 5 columnas mínimas (C08): Codigo, Apellidos, Nombres,
+//     % Ausencia y Estado
+//   · una fila por alumno que entrega la API de exportación, con % (1 decimal)
+//     y la etiqueta de estado
+//   · los campos con coma o comillas se entrecomillan (RFC 4180)
 //   · el diálogo de compartir recibe ese mismo archivo y el texto del reporte
+//
+// El espía de compartir lee el contenido del archivo dentro de share(), porque
+// después de compartir el archivo se puede borrar (C11).
 //
 // DOBLES DE PRUEBA (plataformas nativas, no lógica):
 //   · PathProviderPlatform -> carpeta temporal del test (sin canal nativo)
@@ -20,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:ulima_plus/models/at_risk_student_model.dart';
+import 'package:ulima_plus/services/api_client.dart';
 import 'package:ulima_plus/services/attendance_risk_service.dart';
 
 class _FakePathProvider extends PathProviderPlatform {
@@ -34,19 +41,32 @@ class _FakePathProvider extends PathProviderPlatform {
 class _SpyShare extends SharePlatform {
   ShareParams? ultimo;
 
+  /// Lo que decía el archivo en el momento de compartir.
+  String? contenido;
+
+  /// Si el archivo existía en el momento de compartir.
+  bool? existia;
+
   @override
   Future<ShareResult> share(ShareParams params) async {
     ultimo = params;
+    final f = File(params.files!.single.path);
+    existia = f.existsSync();
+    contenido = existia! ? f.readAsStringSync() : null;
     return ShareResult('ok', ShareResultStatus.success);
   }
 }
+
+const String _encabezado = 'Codigo,Apellidos,Nombres,% Ausencia,Estado';
+
+/// Las líneas del CSV que recibió el espía.
+List<String> _lineas(_SpyShare share) =>
+    share.contenido!.trim().split(RegExp(r'\r?\n'));
 
 AtRiskStudent alumno({
   required String code,
   required String firstName,
   required String lastName,
-  required int currentLevel,
-  required int absent,
   required double pct,
   required String status,
   int? faltas,
@@ -55,14 +75,32 @@ AtRiskStudent alumno({
       code: code,
       firstName: firstName,
       lastName: lastName,
-      currentLevel: currentLevel,
-      cycle: 3,
-      absentHours: absent,
-      totalHours: 100,
+      absentHours: 0,
+      totalHours: 0,
       absencePercentage: pct,
       status: status,
       missingFaltas: faltas,
     );
+
+/// Un ApiClient que responde la exportación sin red ni sesión.
+class _ApiFalso extends ApiClient {
+  _ApiFalso(this.respuesta);
+
+  final Map<String, dynamic> respuesta;
+  String? ultimaRuta;
+  String? ultimoMetodo;
+
+  @override
+  Future<Map<String, dynamic>> postJson(
+    String path, {
+    required Map<String, dynamic> body,
+    String? token,
+  }) async {
+    ultimoMetodo = 'POST';
+    ultimaRuta = path;
+    return respuesta;
+  }
+}
 
 void main() {
   // Un ÚNICO spy compartido: share_plus cachea la plataforma en el primer uso,
@@ -73,21 +111,27 @@ void main() {
   });
   setUp(() {
     share.ultimo = null;
+    share.contenido = null;
+    share.existia = null;
   });
 
-  test('CN1: genera Ausencias_<Curso>_S<sección>.csv con encabezado y una fila por alumno', () async {
+  Future<void> exportar(
+    List<AtRiskStudent> estudiantes,
+    String curso,
+    String seccion,
+  ) async {
     final tmp = await Directory.systemTemp.createTemp('hu26_csv_');
     addTearDown(() => tmp.delete(recursive: true));
-
     PathProviderPlatform.instance = _FakePathProvider(tmp.path);
+    await AttendanceRiskService().exportCsv(estudiantes, curso, seccion);
+  }
 
-    final estudiantes = [
+  test('CN1: genera Ausencias_<Curso>_S<sección>.csv con encabezado de 5 columnas y una fila por alumno', () async {
+    await exportar([
       alumno(
         code: '20230001',
         firstName: 'Maria',
         lastName: 'Garcia Lopez',
-        currentLevel: 5,
-        absent: 40,
         pct: 40.0,
         status: 'impedido',
       ),
@@ -95,36 +139,26 @@ void main() {
         code: '20230002',
         firstName: 'Luis',
         lastName: 'Torres Vega',
-        currentLevel: 4,
-        absent: 21,
         pct: 21.5,
         status: 'en_riesgo',
         faltas: 2,
       ),
-    ];
-
-    await AttendanceRiskService()
-        .exportCsv(estudiantes, 'Ingenieria de Software', '801');
+    ], 'Ingenieria de Software', '801');
 
     // El archivo se crea con el curso saneado (espacios -> _) y la sección.
-    final file = File('${tmp.path}/Ausencias_Ingenieria_de_Software_S801.csv');
-    expect(file.existsSync(), isTrue);
+    expect(share.existia, isTrue);
+    expect(
+      share.ultimo!.files!.single.path,
+      endsWith('Ausencias_Ingenieria_de_Software_S801.csv'),
+    );
 
-    final lineas = file.readAsStringSync().trim().split(RegExp(r'\r?\n'));
+    final lineas = _lineas(share);
     expect(lineas, hasLength(3));
-    expect(
-      lineas[0],
-      'Codigo,Apellidos,Nombres,Ciclo,Horas Ausentes,Total Horas,% Ausencia,Estado',
-    );
-    expect(lineas[1], '20230001,Garcia Lopez,Maria,5,40,100,40.0,Impedido');
-    expect(
-      lineas[2],
-      '20230002,Torres Vega,Luis,4,21,100,21.5,En Riesgo: a 2 faltas',
-    );
+    expect(lineas[0], _encabezado);
+    expect(lineas[1], '20230001,Garcia Lopez,Maria,40.0,Impedido');
+    expect(lineas[2], '20230002,Torres Vega,Luis,21.5,En Riesgo: a 2 faltas');
 
-    // El diálogo de compartir recibió exactamente ese archivo y el texto.
-    expect(share.ultimo, isNotNull);
-    expect(share.ultimo!.files!.single.path, file.path);
+    // El diálogo de compartir recibió el texto del reporte.
     expect(
       share.ultimo!.text,
       'Reporte de ausencias - Ingenieria de Software (Seccion 801)',
@@ -132,62 +166,43 @@ void main() {
   });
 
   test('CN2: lista vacía -> CSV solo con el encabezado (sin filas fantasma)', () async {
-    final tmp = await Directory.systemTemp.createTemp('hu26_csv_vacio_');
-    addTearDown(() => tmp.delete(recursive: true));
+    await exportar(const [], 'Calculo 1', '305');
 
-    PathProviderPlatform.instance = _FakePathProvider(tmp.path);
-
-    await AttendanceRiskService().exportCsv(const [], 'Calculo 1', '305');
-
-    final file = File('${tmp.path}/Ausencias_Calculo_1_S305.csv');
-    expect(file.existsSync(), isTrue);
-
-    final lineas = file.readAsStringSync().trim().split(RegExp(r'\r?\n'));
-    expect(lineas, hasLength(1));
+    expect(share.existia, isTrue);
     expect(
-      lineas[0],
-      'Codigo,Apellidos,Nombres,Ciclo,Horas Ausentes,Total Horas,% Ausencia,Estado',
+      share.ultimo!.files!.single.path,
+      endsWith('Ausencias_Calculo_1_S305.csv'),
     );
+    final lineas = _lineas(share);
+    expect(lineas, hasLength(1));
+    expect(lineas[0], _encabezado);
   });
 
-  test('CN3: ciclo null -> la columna Ciclo sale vacía (no imprime "null")', () async {
-    final tmp = await Directory.systemTemp.createTemp('hu26_csv_ciclo_');
-    addTearDown(() => tmp.delete(recursive: true));
+  test('CN3: el CSV no lleva la columna Ciclo ni las horas (minimización, C08)', () async {
+    await exportar([
+      alumno(
+        code: '20230003',
+        firstName: 'Rosa',
+        lastName: 'Nunez Prado',
+        pct: 30.0,
+        status: 'impedido',
+      ),
+    ], 'Fisica 1', '402');
 
-    PathProviderPlatform.instance = _FakePathProvider(tmp.path);
-
-    final sinCiclo = AtRiskStudent(
-      code: '20230003',
-      firstName: 'Rosa',
-      lastName: 'Nunez Prado',
-      currentLevel: null,
-      absentHours: 30,
-      totalHours: 100,
-      absencePercentage: 30.0,
-      status: 'impedido',
-    );
-
-    await AttendanceRiskService().exportCsv([sinCiclo], 'Fisica 1', '402');
-
-    final file = File('${tmp.path}/Ausencias_Fisica_1_S402.csv');
-    final lineas = file.readAsStringSync().trim().split(RegExp(r'\r?\n'));
-    expect(lineas[1], '20230003,Nunez Prado,Rosa,,30,100,30.0,Impedido');
+    final lineas = _lineas(share);
+    expect(lineas[0], isNot(contains('Ciclo')));
+    expect(lineas[0], isNot(contains('Horas')));
+    expect(lineas[1].split(','), hasLength(5));
+    expect(lineas[1], '20230003,Nunez Prado,Rosa,30.0,Impedido');
     expect(lineas[1].contains('null'), isFalse);
   });
 
   test('CN4: el porcentaje se redondea SIEMPRE a 1 decimal (33.333 -> 33.3, 25 -> 25.0)', () async {
-    final tmp = await Directory.systemTemp.createTemp('hu26_csv_pct_');
-    addTearDown(() => tmp.delete(recursive: true));
-
-    PathProviderPlatform.instance = _FakePathProvider(tmp.path);
-
-    final estudiantes = [
+    await exportar([
       alumno(
         code: '20230004',
         firstName: 'Ana',
         lastName: 'Rios Vela',
-        currentLevel: 6,
-        absent: 33,
         pct: 33.333,
         status: 'impedido',
       ),
@@ -195,34 +210,22 @@ void main() {
         code: '20230005',
         firstName: 'Jose',
         lastName: 'Diaz Melo',
-        currentLevel: 2,
-        absent: 25,
         pct: 25.0,
         status: 'impedido',
       ),
-    ];
+    ], 'Quimica', '110');
 
-    await AttendanceRiskService().exportCsv(estudiantes, 'Quimica', '110');
-
-    final file = File('${tmp.path}/Ausencias_Quimica_S110.csv');
-    final lineas = file.readAsStringSync().trim().split(RegExp(r'\r?\n'));
-    expect(lineas[1].split(',')[6], '33.3');
-    expect(lineas[2].split(',')[6], '25.0');
+    final lineas = _lineas(share);
+    expect(lineas[1].split(',')[3], '33.3');
+    expect(lineas[2].split(',')[3], '25.0');
   });
 
   test('CN5: etiqueta de Estado por clase de equivalencia (normal / en_riesgo sin faltas / desconocido)', () async {
-    final tmp = await Directory.systemTemp.createTemp('hu26_csv_estado_');
-    addTearDown(() => tmp.delete(recursive: true));
-
-    PathProviderPlatform.instance = _FakePathProvider(tmp.path);
-
-    final estudiantes = [
+    await exportar([
       alumno(
         code: '20230006',
         firstName: 'Ivan',
         lastName: 'Soto Paz',
-        currentLevel: 1,
-        absent: 2,
         pct: 2.0,
         status: 'normal',
       ),
@@ -231,8 +234,6 @@ void main() {
         code: '20230007',
         firstName: 'Lia',
         lastName: 'Vega Ruiz',
-        currentLevel: 3,
-        absent: 20,
         pct: 20.0,
         status: 'en_riesgo',
       ),
@@ -241,59 +242,97 @@ void main() {
         code: '20230008',
         firstName: 'Teo',
         lastName: 'Mora Solis',
-        currentLevel: 4,
-        absent: 10,
         pct: 10.0,
         status: 'suspendido',
       ),
-    ];
+    ], 'Redes', '220');
 
-    await AttendanceRiskService().exportCsv(estudiantes, 'Redes', '220');
-
-    final file = File('${tmp.path}/Ausencias_Redes_S220.csv');
-    final lineas = file.readAsStringSync().trim().split(RegExp(r'\r?\n'));
+    final lineas = _lineas(share);
     expect(lineas[1].split(',').last, 'Normal');
     expect(lineas[2].split(',').last, 'en_riesgo');
     expect(lineas[3].split(',').last, 'suspendido');
   });
 
   test('CN6: el nombre del curso se sanea para el archivo (símbolos fuera, espacios -> _)', () async {
-    final tmp = await Directory.systemTemp.createTemp('hu26_csv_sanea_');
-    addTearDown(() => tmp.delete(recursive: true));
-
-    PathProviderPlatform.instance = _FakePathProvider(tmp.path);
-
-    await AttendanceRiskService().exportCsv(const [], 'Prog. Web 2', '901');
+    await exportar(const [], 'Prog. Web 2', '901');
 
     // El punto se elimina y los espacios pasan a guion bajo.
-    final file = File('${tmp.path}/Ausencias_Prog_Web_2_S901.csv');
-    expect(file.existsSync(), isTrue);
+    expect(
+      share.ultimo!.files!.single.path,
+      endsWith('Ausencias_Prog_Web_2_S901.csv'),
+    );
     // El texto de compartir conserva el nombre ORIGINAL del curso.
     expect(share.ultimo!.text, 'Reporte de ausencias - Prog. Web 2 (Seccion 901)');
   });
 
-  test('CN7 (defecto documentado): un apellido con coma desplaza las columnas porque el CSV no entrecomilla', () async {
-    final tmp = await Directory.systemTemp.createTemp('hu26_csv_coma_');
-    addTearDown(() => tmp.delete(recursive: true));
+  test('CN7: un apellido con coma se entrecomilla y no desplaza las columnas (RFC 4180)', () async {
+    await exportar([
+      alumno(
+        code: '20230009',
+        firstName: 'Juan',
+        lastName: 'Salas, De la Cruz',
+        pct: 40.0,
+        status: 'impedido',
+      ),
+    ], 'Base de Datos', '512');
 
-    PathProviderPlatform.instance = _FakePathProvider(tmp.path);
+    final lineas = _lineas(share);
+    expect(lineas[1], '20230009,"Salas, De la Cruz",Juan,40.0,Impedido');
+  });
 
-    final conComa = alumno(
-      code: '20230009',
-      firstName: 'Juan',
-      lastName: 'Salas, De la Cruz',
-      currentLevel: 5,
-      absent: 40,
-      pct: 40.0,
-      status: 'impedido',
-    );
+  test('CN8: una comilla dentro del campo se duplica', () async {
+    await exportar([
+      alumno(
+        code: '20230010',
+        firstName: 'Ana "Anita"',
+        lastName: 'Paz',
+        pct: 50.0,
+        status: 'impedido',
+      ),
+    ], 'Etica', '601');
 
-    await AttendanceRiskService().exportCsv([conComa], 'Base de Datos', '512');
+    expect(_lineas(share)[1], '20230010,Paz,"Ana ""Anita""",50.0,Impedido');
+  });
 
-    final file = File('${tmp.path}/Ausencias_Base_de_Datos_S512.csv');
-    final lineas = file.readAsStringSync().trim().split(RegExp(r'\r?\n'));
-    // La fila queda con 9 campos en vez de 8: hallazgo registrado en el
-    // capítulo de pruebas (el exportador no entrecomilla valores con coma).
-    expect(lineas[1].split(','), hasLength(9));
+  group('fetchExport (C08, la API entrega solo impedidos y en riesgo)', () {
+    test('pide POST .../export y lee los alumnos de la respuesta', () async {
+      final api = _ApiFalso({
+        'students': [
+          {
+            'code': '20230001',
+            'lastName': 'Garcia',
+            'firstName': 'Maria',
+            'absencePercentage': 40.0,
+            'status': 'impedido',
+            'missingFaltas': null,
+          },
+          {
+            'code': '20230002',
+            'lastName': 'Torres',
+            'firstName': 'Luis',
+            'absencePercentage': 21.5,
+            'status': 'en_riesgo',
+            'missingFaltas': 2,
+          },
+        ],
+      });
+
+      final filas = await AttendanceRiskService(api: api).fetchExport('42');
+
+      expect(api.ultimoMetodo, 'POST');
+      expect(
+        api.ultimaRuta,
+        '/attendance-risk/sections/42/attendance-risk/export',
+      );
+      expect(filas.map((f) => f.code), ['20230001', '20230002']);
+      expect(filas[1].statusLabel, 'En Riesgo: a 2 faltas');
+    });
+
+    test('sin students en la respuesta devuelve una lista vacía', () async {
+      final filas = await AttendanceRiskService(
+        api: _ApiFalso(<String, dynamic>{}),
+      ).fetchExport('42');
+      expect(filas, isEmpty);
+    });
   });
 }
