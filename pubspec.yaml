@@ -45,6 +45,7 @@ dependencies:
   flutter_svg: ^2.0.10+1
   flutter_secure_storage: ^10.3.1
   crypto: ^3.0.6
+  freerasp: 8.2.4
   pdfx: ^2.9.2
   path_provider: ^2.1.6
   share_plus: ^13.2.0

@@ -1,5 +1,6 @@
 // TERMINAL - flutter pub get
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
@@ -11,6 +12,7 @@ import '/configs/registro.dart';
 import '/configs/themes.dart';
 import '/services/auth_service.dart';
 import '/services/alert_service.dart';
+import '/services/proteccion_service.dart';
 import 'pages/home/home_page.dart';
 import 'pages/splash/arranque_page.dart';
 import 'pages/splash/aviso_version_arranque.dart';
@@ -56,6 +58,8 @@ void main() async {
   // C14: fuera de depuración, debugPrint no escribe en logcat.
   silenciarRegistro(depuracion: kDebugMode);
   WidgetsFlutterBinding.ensureInitialized();
+  // C19: la protección en tiempo de ejecución solo reporta a la API (C23).
+  unawaited(ProteccionService().iniciar());
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
   ]);
