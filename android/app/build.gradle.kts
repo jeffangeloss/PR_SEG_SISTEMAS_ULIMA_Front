@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.io.FileInputStream
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -95,4 +96,24 @@ tasks.configureEach {
 
 flutter {
     source = "../.."
+}
+
+// C26: la versión de publicación solo se compila con una API_BASE_URL https.
+// Flutter pasa los --dart-define a Gradle como la propiedad dart-defines (cada
+// uno en base64, separados por comas).
+val apiBaseUrl: String? = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.map { String(Base64.getDecoder().decode(it)) }
+    ?.firstOrNull { it.startsWith("API_BASE_URL=") }
+    ?.substringAfter("=")
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        doFirst {
+            if (apiBaseUrl == null || !apiBaseUrl.startsWith("https://")) {
+                throw GradleException(
+                    "C26: API_BASE_URL debe usar https en release (recibido: $apiBaseUrl).",
+                )
+            }
+        }
+    }
 }

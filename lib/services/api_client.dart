@@ -43,7 +43,7 @@ class ApiClient {
 
   String get baseUrl {
     if (_configuredBaseUrl.trim().isNotEmpty) {
-      return _sanitizeBaseUrl(_configuredBaseUrl);
+      return validarBaseUrl(_configuredBaseUrl, esRelease: kReleaseMode);
     }
     if (kReleaseMode) {
       throw StateError(
@@ -167,8 +167,15 @@ class ApiClient {
     return headers;
   }
 
-  String _sanitizeBaseUrl(String rawBaseUrl) {
-    return rawBaseUrl.trim().replaceFirst(RegExp(r'/$'), '');
+  /// Normaliza la URL base (sin espacios ni barra final) y, en una versión de
+  /// publicación, exige https (C26). La compilación de release ya falla si
+  /// `API_BASE_URL` no es https; esta es la defensa en tiempo de ejecución.
+  static String validarBaseUrl(String raw, {required bool esRelease}) {
+    final url = raw.trim().replaceFirst(RegExp(r'/$'), '');
+    if (esRelease && Uri.tryParse(url)?.scheme != 'https') {
+      throw StateError('C26: API_BASE_URL debe usar https en release.');
+    }
+    return url;
   }
 
   Map<String, dynamic> _decode(http.Response response) {
