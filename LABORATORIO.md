@@ -65,6 +65,10 @@ En VS Code, `.vscode/launch.json` conserva solo la configuración contra el back
 
 En este repositorio `.github/workflows/build-apk.yml` no existe. En el repositorio original ese workflow compila la app contra la URL del backend de producción, firma el APK y lo publica como release de GitHub, por lo que no forma parte de la variante. La integración continua de `.github/workflows/ci.yml` se conserva y corre `flutter analyze` y `flutter test` en los pull requests hacia `develop` y `main` y en cada push a `develop`.
 
+## Firma de la versión de publicación
+
+Desde el Cap. VII (control C21), `flutter build apk --release` y `flutter run --release` se detienen con el mensaje «Falta android/key.properties» si ese archivo no existe, en lugar de firmar con la clave de depuración. La versión de depuración (`flutter run`, `flutter build apk --debug`) sigue firmándose con `android/app/debug.keystore`. `key.properties` y el `.jks` no se versionan; la plantilla es `android/key.properties.example`.
+
 ## Verificación
 
 `flutter analyze` termina sin errores ni advertencias, con los mismos avisos informativos de la versión 2.1.0, y `flutter test` pasa entero. Las pruebas de `test/sin_portal/` comprueban que ningún archivo de `lib/` menciona las rutas, servicios ni llamadas retiradas, que el workflow de release no existe mientras `ci.yml` se conserva, y que el arranque y el cierre de sesión no piden ninguna ruta retirada. También cubren el bloque de asistencia de la ficha, el botón de riesgo del docente, las alertas de inasistencias, la calculadora simulada y el visor de sílabos. Las pruebas que solo cubren lo retirado no forman parte de la variante, entre ellas `test/aviso_version/aviso_version_workflow_test.dart`, que prueba el workflow de release.

@@ -12,9 +12,10 @@ plugins {
 }
 
 // Configuración de firma de release cargada desde android/key.properties (NO versionado).
-// Si el archivo no existe, el release se firma con las llaves de debug para que
-// `flutter run --release` siga funcionando en máquinas sin keystore. Antes de
-// publicar a Play Store, crear el keystore y el key.properties (ver key.properties.example).
+// C21: si el archivo no existe, la compilación de release se detiene (ver más abajo) y
+// `flutter run --release` deja de funcionar a propósito en máquinas sin keystore: el
+// release ya no cae en la firma de debug. `flutter run` en depuración no cambia. Para
+// compilar un release, crear el keystore y el key.properties (ver key.properties.example).
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 val hasReleaseKeystore = keystorePropertiesFile.exists()
@@ -70,12 +71,23 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                // Sin keystore de release configurado: se usa debug para no romper el
-                // desarrollo. NO apto para producción ni para subir a Play Store.
-                signingConfigs.getByName("debug")
+            // C21: la versión de publicación solo se firma con la clave de
+            // publicación. Sin key.properties no hay respaldo de debug: la tarea
+            // preReleaseBuild de más abajo detiene la compilación.
+            if (hasReleaseKeystore) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+// C21: sin android/key.properties la versión de publicación no se compila.
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        doFirst {
+            if (!hasReleaseKeystore) {
+                throw GradleException(
+                    "Falta android/key.properties: la versión de publicación solo se firma " +
+                        "con la clave de publicación (C21).",
+                )
             }
         }
     }
