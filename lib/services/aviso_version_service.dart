@@ -32,10 +32,17 @@ class AvisoVersionService {
   /// (RF-AVV-4). Es una preferencia de interfaz y no un dato académico.
   static const String clavePospuesta = 'aviso_version_pospuesta';
 
-  /// El version.json del release latest de producción (RF-AVV-1).
+  /// El version.json del release latest de producción (RF-AVV-1). La
+  /// compilación la cambia con `--dart-define=AVISO_VERSION_FUENTE=URL`, que en
+  /// el laboratorio apunta a un servidor propio. Sin ese define queda la de
+  /// producción.
   static final Uri fuentePorDefecto = Uri.parse(
-    'https://github.com/meltiruiz/ULima_Frontend_IS2/releases/download/'
-    'latest/version.json',
+    const String.fromEnvironment(
+      'AVISO_VERSION_FUENTE',
+      defaultValue:
+          'https://github.com/meltiruiz/ULima_Frontend_IS2/releases/download/'
+          'latest/version.json',
+    ),
   );
 
   /// El cliente que inyectan las pruebas. Sin él, cada consulta crea el suyo y

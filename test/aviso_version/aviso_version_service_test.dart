@@ -155,6 +155,13 @@ void main() {
       },
     );
 
+    test(
+      'sin AVISO_VERSION_FUENTE la fuente por defecto es la de producción',
+      () {
+        expect(AvisoVersionService.fuentePorDefecto, Uri.parse(_fuenteReal));
+      },
+    );
+
     test('la fuente se puede cambiar al construir el servicio', () async {
       final servidor = _Servidor.publica('1.2.0');
       final otra = Uri.parse('https://ejemplo.test/otra/version.json');
