@@ -71,6 +71,8 @@ class AvisoVersionService {
         versionInstalada,
       );
       if (contraLaInstalada == null || contraLaInstalada <= 0) return null;
+      // C24: una actualización obligatoria no se puede posponer.
+      if (publicada.esObligatoriaPara(versionInstalada)) return publicada;
       final pospuesta = (await _preferencias()).getString(clavePospuesta);
       if (pospuesta != null) {
         // Una pospuesta que no es una versión no cuenta.

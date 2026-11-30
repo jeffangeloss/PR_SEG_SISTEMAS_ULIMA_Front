@@ -99,6 +99,16 @@ usuario, bajo `meltiruiz/ULima_Frontend_IS2/releases/download/`. Con cualquier o
 
 `[@test] ../../../test/aviso_version/aviso_version_workflow_test.dart`
 
+### RF-AVV-9. Actualización obligatoria (C24)
+
+`version.json` puede traer un campo opcional `minima` (X.Y.Z). Una instalación por debajo de esa
+versión debe actualizarse. El servicio ignora la versión pospuesta (RF-AVV-4) y el diálogo es de
+actualización obligatoria: sin «Más tarde», sin cierre al tocar fuera ni con atrás, y «Descargar»
+abre el APK sin cerrarlo. Con la instalada en la mínima o por encima, o sin `minima`, el aviso es el
+de RF-AVV-3. Una `minima` que no es X.Y.Z se ignora.
+
+`[@test] ../../../test/aviso_version/aviso_version_obligatoria_test.dart`
+
 ### RF-AVV-8. APP_VERSION en la compilación
 
 `build-apk.yml` compila con `--dart-define=APP_VERSION=X.Y.Z`, tomado del mismo paso que ya lee la
@@ -162,8 +172,9 @@ bueno del dueño. Tras el merge, el APK 1.2.0 trae el aviso y `version.json` anu
 ## Límites
 
 Quien tiene la 1.1.0 no recibe el aviso, porque su APK no trae el código, y tiene que instalar la
-1.2.0 a mano una vez. Desde la 1.2.0 el aviso cubre todas las versiones siguientes. Las versiones
-obligatorias, el aviso en iOS y la descarga dentro de la app quedan fuera de alcance.
+1.2.0 a mano una vez. Desde la 1.2.0 el aviso cubre todas las versiones siguientes. El aviso en iOS y la
+descarga dentro de la app quedan fuera de alcance. Las versiones obligatorias entran con el
+Cap. VII (C24, RF-AVV-9).
 
 ## Verificación
 

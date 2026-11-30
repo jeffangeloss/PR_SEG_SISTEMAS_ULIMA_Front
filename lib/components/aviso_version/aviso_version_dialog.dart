@@ -33,6 +33,15 @@ Future<void> mostrarAvisoVersion(
   required Future<void> Function(String version) alPosponer,
   Future<bool> Function(Uri url)? abrir,
 }) async {
+  if (publicada.esObligatoriaPara(instalada)) {
+    await _mostrarObligatorio(
+      context,
+      publicada: publicada,
+      instalada: instalada,
+      abrir: abrir,
+    );
+    return;
+  }
   final eleccion = await showDialog<_Eleccion>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -72,4 +81,49 @@ Future<void> mostrarAvisoVersion(
   } catch (error) {
     if (kDebugMode) debugPrint('Aviso de versión. La acción falló con $error');
   }
+}
+
+/// C24. El aviso de una actualización obligatoria: sin «Más tarde», sin cierre
+/// al tocar fuera ni con atrás, y «Descargar» abre el APK y deja el diálogo
+/// donde está. El futuro no termina mientras la persona no actualice.
+Future<void> _mostrarObligatorio(
+  BuildContext context, {
+  required VersionPublicada publicada,
+  required String instalada,
+  Future<bool> Function(Uri url)? abrir,
+}) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: const Text('Actualización obligatoria'),
+        content: Text(
+          'Esta versión de ULima++ ya no se puede usar. Instala la '
+          '${publicada.version}. Tienes la $instalada.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              try {
+                await (abrir ?? _abrirEnAplicacionExterna)(publicada.url);
+              } catch (error) {
+                if (kDebugMode) {
+                  debugPrint('Aviso de versión. La acción falló con $error');
+                }
+              }
+            },
+            child: const Text(
+              'Descargar',
+              style: TextStyle(
+                color: MaterialTheme.primaryColor,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

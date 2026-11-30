@@ -10,6 +10,7 @@ class VersionPublicada {
     required this.version,
     required this.build,
     required this.url,
+    this.minima,
   });
 
   /// X.Y.Z, la versión de la que sale el APK.
@@ -20,6 +21,19 @@ class VersionPublicada {
 
   /// La dirección de descarga del APK de [version].
   final Uri url;
+
+  /// La versión mínima que puede seguir usándose (C24), o null si no hay. Una
+  /// instalación por debajo de esta versión debe actualizarse: el aviso no
+  /// deja posponerlo.
+  final String? minima;
+
+  /// Si la actualización es obligatoria para quien tiene [instalada].
+  bool esObligatoriaPara(String instalada) {
+    final m = minima;
+    if (m == null) return false;
+    final comparacion = compararVersiones(instalada, m);
+    return comparacion != null && comparacion < 0;
+  }
 
   /// El dominio y la ruta de los que sale el APK oficial (C22). Sin esto, un
   /// version.json alterado podría mandar a la persona a descargar un APK de
@@ -62,6 +76,13 @@ class VersionPublicada {
     if (url is! String) return null;
     final direccion = Uri.tryParse(url);
     if (direccion == null || !esEnlaceOficial(direccion)) return null;
-    return VersionPublicada(version: version, build: build, url: direccion);
+    // `minima` es opcional. Si no es una versión X.Y.Z, se ignora.
+    final minima = json['minima'];
+    return VersionPublicada(
+      version: version,
+      build: build,
+      url: direccion,
+      minima: minima is String && parsearVersion(minima) != null ? minima : null,
+    );
   }
 }
