@@ -2,11 +2,12 @@
 
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter/services.dart';
 
+import '/configs/registro.dart';
 import '/configs/themes.dart';
 import '/services/auth_service.dart';
 import '/services/alert_service.dart';
@@ -52,6 +53,8 @@ import 'pages/time_blocks/time_block_list_binding.dart';
 import 'pages/time_blocks/time_block_list_page.dart';
 
 void main() async {
+  // C14: fuera de depuración, debugPrint no escribe en logcat.
+  silenciarRegistro(depuracion: kDebugMode);
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
