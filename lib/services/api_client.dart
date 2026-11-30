@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 
+import 'cliente_api_fijado.dart';
 import 'session_navigation.dart';
 import 'storage_service.dart';
 
@@ -33,13 +34,31 @@ class ApiException implements Exception {
 bool esRuta401Exenta(String path) => path.contains('/auth/login');
 
 class ApiClient {
-  ApiClient({String? configuredBaseUrl})
-    : _configuredBaseUrl = configuredBaseUrl ?? _defaultConfiguredBaseUrl;
+  ApiClient({String? configuredBaseUrl, Set<String>? pinesSpki})
+    : _configuredBaseUrl = configuredBaseUrl ?? _defaultConfiguredBaseUrl,
+      _pinesSpki = pinesSpki ?? pinesSpkiApi;
 
   static const _defaultConfiguredBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
   );
   final String _configuredBaseUrl;
+  final Set<String> _pinesSpki;
+
+  /// Los clientes con la clave pública de la API fijada (C27), uno por URL
+  /// base y pines, para reutilizar las conexiones. Con una base http (solo en
+  /// desarrollo) no hay nada que fijar y `request.send()` crea el suyo.
+  static final Map<String, http.Client> _fijados = <String, http.Client>{};
+
+  Future<http.StreamedResponse> _enviar(http.Request request) {
+    final base = Uri.parse(baseUrl);
+    if (base.scheme != 'https') return request.send();
+    final clave = '$baseUrl|${(_pinesSpki.toList()..sort()).join(',')}';
+    final cliente = _fijados.putIfAbsent(
+      clave,
+      () => crearClienteApi(base, pines: _pinesSpki),
+    );
+    return cliente.send(request);
+  }
 
   String get baseUrl {
     if (_configuredBaseUrl.trim().isNotEmpty) {
@@ -112,7 +131,7 @@ class ApiClient {
     request.headers.addAll(_headers(resolvedToken));
     if (body != null) request.body = jsonEncode(body);
 
-    final streamed = await request.send();
+    final streamed = await _enviar(request);
     final resolved = await http.Response.fromStream(streamed);
 
     if (resolved.statusCode == 401 && !esRuta401Exenta(path)) {
