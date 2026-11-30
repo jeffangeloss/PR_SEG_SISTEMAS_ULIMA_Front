@@ -1,0 +1,3 @@
+# Los guiones de shell se quedan con fin de linea LF en cualquier equipo: con CRLF (core.autocrlf
+# en Windows) bash falla con «syntax error: unexpected end of file».
+*.sh text eol=lf
