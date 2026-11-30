@@ -10,6 +10,7 @@ import '../models/user_model.dart';
 import 'api_client.dart';
 import 'courses_service.dart';
 import 'evaluations_service.dart';
+import 'limpieza_local.dart';
 import 'malla_service.dart';
 import 'official_grades_service.dart';
 import 'specialty_test_service.dart';
@@ -376,6 +377,9 @@ class AuthService extends GetxService {
     _profesorSectionIds.clear();
     _currentUser.value = null;
     await _storage.clearSession();
+    // C11: la caché temporal (reportes compartidos, sílabos) no sobrevive al
+    // cierre de sesión.
+    await borrarCacheTemporal();
     try {
       await _googleSignIn.signOut();
     } catch (_) {}

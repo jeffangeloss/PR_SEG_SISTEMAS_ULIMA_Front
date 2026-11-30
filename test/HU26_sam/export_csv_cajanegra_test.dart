@@ -294,6 +294,33 @@ void main() {
     expect(_lineas(share)[1], '20230010,Paz,"Ana ""Anita""",50.0,Impedido');
   });
 
+  test('CN9 (C11): tras compartir se borran el CSV y la copia de share_plus', () async {
+    final tmp = await Directory.systemTemp.createTemp('hu26_csv_borrado_');
+    addTearDown(() => tmp.delete(recursive: true));
+    PathProviderPlatform.instance = _FakePathProvider(tmp.path);
+    // La copia que share_plus deja en cache/share_plus al compartir.
+    await Directory('${tmp.path}/share_plus').create();
+    await File('${tmp.path}/share_plus/Ausencias_Redes_S220.csv')
+        .writeAsString('copia');
+
+    await AttendanceRiskService().exportCsv([
+      alumno(
+        code: '20230001',
+        firstName: 'Ana',
+        lastName: 'Paz',
+        pct: 40.0,
+        status: 'impedido',
+      ),
+    ], 'Redes', '220');
+
+    // En el momento de compartir el archivo existía y traía los datos.
+    expect(share.existia, isTrue);
+    expect(_lineas(share), hasLength(2));
+    // Después ya no queda ni el original ni la copia.
+    expect(File('${tmp.path}/Ausencias_Redes_S220.csv').existsSync(), isFalse);
+    expect(Directory('${tmp.path}/share_plus').listSync(), isEmpty);
+  });
+
   group('fetchExport (C08, la API entrega solo impedidos y en riesgo)', () {
     test('pide POST .../export y lee los alumnos de la respuesta', () async {
       final api = _ApiFalso({

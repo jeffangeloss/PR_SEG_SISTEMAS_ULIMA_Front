@@ -27,6 +27,9 @@ class StorageService extends GetxService {
   static const _kLegacyStatuses = 'session_statuses';
   static const _kUserSetups = 'user_setups_v1';
   static const _kUserStatuses = 'user_statuses_v1';
+  // Las escribe NotasService (lib/services/notas_service.dart).
+  static const _kCurrentStudentId = 'currentStudentId';
+  static const _kPrefijoNotas = 'notas_estudiante_';
 
   Future<StorageService> init() async {
     _prefs = await SharedPreferences.getInstance();
@@ -215,6 +218,15 @@ class StorageService extends GetxService {
     await _prefs.remove(_kSetupComplete);
     await _prefs.remove(_kStatuses);
     await _prefs.remove(_kLegacyStatuses);
+    // C11: las claves por usuario no sobreviven al cierre de sesión. Se borran
+    // los setups y estados de la malla por código, las notas por estudiante y
+    // el estudiante actual de NotasService.
+    await _prefs.remove(_kUserSetups);
+    await _prefs.remove(_kUserStatuses);
+    await _prefs.remove(_kCurrentStudentId);
+    for (final clave in _prefs.getKeys().toList()) {
+      if (clave.startsWith(_kPrefijoNotas)) await _prefs.remove(clave);
+    }
   }
 
   int? _parseInt(dynamic value) {

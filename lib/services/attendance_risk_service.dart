@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:ulima_plus/models/at_risk_student_model.dart';
 
 import 'api_client.dart';
+import 'limpieza_local.dart';
 
 class AttendanceRiskService {
   AttendanceRiskService({ApiClient? api}) : _api = api ?? ApiClient();
@@ -82,6 +83,15 @@ class AttendanceRiskService {
     final sanitizedCourse = courseName.replaceAll(RegExp(r'[^\w\s]'), '').replaceAll(' ', '_');
     final file = File('${dir.path}/Ausencias_${sanitizedCourse}_S$sectionCode.csv');
     await file.writeAsString(buffer.toString());
-    await Share.shareXFiles([XFile(file.path)], text: 'Reporte de ausencias - $courseName (Seccion $sectionCode)');
+    try {
+      await Share.shareXFiles([XFile(file.path)], text: 'Reporte de ausencias - $courseName (Seccion $sectionCode)');
+    } finally {
+      // C11: share_plus ya copió el archivo cuando el menú de compartir
+      // vuelve. Se borran el original y la copia de cache/share_plus.
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+      await vaciarShareExport();
+    }
   }
 }

@@ -1,4 +1,8 @@
+// ignore_for_file: depend_on_referenced_packages
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:get/get.dart';
 import 'package:ulima_plus/models/user_model.dart';
 import 'package:ulima_plus/services/auth_service.dart';
@@ -13,6 +17,15 @@ class _FakeAuthService extends AuthService {
 
   @override
   UserModel? get currentUser => user;
+}
+
+class _FakePathProvider extends PathProviderPlatform {
+  _FakePathProvider(this.tempPath);
+
+  final String tempPath;
+
+  @override
+  Future<String?> getTemporaryPath() async => tempPath;
 }
 
 class _FakeStorageService extends StorageService {
@@ -143,6 +156,20 @@ void main() {
     expect(EvaluationSyllabusService.instance.allSyllabuses, isEmpty);
     expect(EvaluationSyllabusService.instance.getSilaboUrl('curso-a'), isNull);
     expect(MallaService.to.simulation, isEmpty);
+  });
+
+  test('logout() vacía la caché temporal del teléfono (C11)', () async {
+    final tmp = await Directory.systemTemp.createTemp('logout_cache_');
+    addTearDown(() => tmp.delete(recursive: true));
+    PathProviderPlatform.instance = _FakePathProvider(tmp.path);
+    await Directory('${tmp.path}/share_plus').create();
+    await File('${tmp.path}/share_plus/Ausencias_X_S1.csv').writeAsString('a');
+    await File('${tmp.path}/Ausencias_X_S1.csv').writeAsString('a');
+    auth.user = _user('111');
+
+    await AuthService.to.logout();
+
+    expect(tmp.listSync(), isEmpty);
   });
 
   test('tras logout, el mismo usuario vuelve a pedir datos al re-loguear',
