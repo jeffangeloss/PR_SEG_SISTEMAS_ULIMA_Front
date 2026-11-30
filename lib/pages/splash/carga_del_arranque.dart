@@ -5,6 +5,8 @@
 // pide HomeController al montarse (decisión S-7). Un fallo antes de registrar
 // los servicios deja la intro en su bucle (RF-SPL-18).
 
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -12,6 +14,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../firebase_options.dart';
 import '../../services/alert_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/detecciones_service.dart';
 import '../../services/malla_service.dart';
 import '../../services/post_login_route.dart';
 import '../../services/specialty_test_service.dart';
@@ -36,6 +39,9 @@ Future<String> cargarElArranque({
     throw FalloAntesDeLosServicios(error);
   }
   registrarLosServicios();
+  // C23: lo que la protección detectó antes de que existiera el
+  // almacenamiento sale ahora, con la sesión restaurada si la hay.
+  unawaited(Detecciones.instancia.alCargarAlmacen());
   final restaurada = await AuthService.to.tryRestoreSession();
   if (!restaurada) return '/login';
   return postLoginRoute(AuthService.to.currentUser!);

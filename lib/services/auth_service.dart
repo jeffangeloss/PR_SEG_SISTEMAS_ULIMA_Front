@@ -1,6 +1,8 @@
 // lib/services/auth_service.dart
 // Autenticación real contra el backend + persistencia segura del JWT.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -9,6 +11,7 @@ import '../configs/google_auth_config.dart';
 import '../models/user_model.dart';
 import 'api_client.dart';
 import 'courses_service.dart';
+import 'detecciones_service.dart';
 import 'evaluations_service.dart';
 import 'limpieza_local.dart';
 import 'malla_service.dart';
@@ -205,6 +208,7 @@ class AuthService extends GetxService {
         await _loadProfesorSections();
       }
       _currentUser.value = user;
+      unawaited(Detecciones.instancia.alIniciarSesion());
       return null;
     } on ApiException catch (e) {
       return loginErrorMessage(e.code, e.message);
@@ -265,6 +269,7 @@ class AuthService extends GetxService {
         await _loadProfesorSections();
       }
       _currentUser.value = user;
+      unawaited(Detecciones.instancia.alIniciarSesion());
       return null;
     } on ApiException catch (e) {
       await _resetGoogleAccount();
@@ -376,6 +381,7 @@ class AuthService extends GetxService {
     }
     _profesorSectionIds.clear();
     _currentUser.value = null;
+    Detecciones.instancia.alCerrarSesion();
     await _storage.clearSession();
     // C11: la caché temporal (reportes compartidos, sílabos) no sobrevive al
     // cierre de sesión.
