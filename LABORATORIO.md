@@ -65,6 +65,19 @@ En VS Code, `.vscode/launch.json` conserva solo la configuración contra el back
 
 En este repositorio `.github/workflows/build-apk.yml` no existe. En el repositorio original ese workflow compila la app contra la URL del backend de producción, firma el APK y lo publica como release de GitHub, por lo que no forma parte de la variante. La integración continua de `.github/workflows/ci.yml` se conserva y corre `flutter analyze` y `flutter test` en los pull requests hacia `develop` y `main` y en cada push a `develop`.
 
+## Compilación de publicación
+
+El APK tratado del Cap. VII se compila con un solo comando, que ofusca el código Dart y deja los símbolos fuera del APK (control C18). Las variables `API_BASE_URL` (con `https`), `APP_VERSION` (la de `pubspec.yaml`) y `SIMBOLOS_DIR` (una carpeta fuera del repositorio) son obligatorias, y hace falta `android/key.properties`.
+
+```bash
+SIMBOLOS_DIR=/ruta/fuera/del/repo/simbolos/2.2.0 \
+API_BASE_URL=https://10.0.2.2:8443 APP_VERSION=2.2.0 \
+EXTRA_DEFINES="--dart-define=AVISO_VERSION_FUENTE=https://10.0.2.2:8443/lab/version.json" \
+bash scripts/seguridad/compilar_publicacion_lab.sh
+```
+
+`AVISO_VERSION_FUENTE` cambia el `version.json` que lee el aviso de versión; sin ese define queda el del release de producción. Los `build-apk.yml` de producción no existen en esta variante.
+
 ## Firma de la versión de publicación
 
 Desde el Cap. VII (control C21), `flutter build apk --release` y `flutter run --release` se detienen con el mensaje «Falta android/key.properties» si ese archivo no existe, en lugar de firmar con la clave de depuración. La versión de depuración (`flutter run`, `flutter build apk --debug`) sigue firmándose con `android/app/debug.keystore`. `key.properties` y el `.jks` no se versionan; la plantilla es `android/key.properties.example`.
