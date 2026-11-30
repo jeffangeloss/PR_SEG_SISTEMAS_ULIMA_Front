@@ -5,12 +5,16 @@ import '../../components/calculadora/add_score.dart';
 import '../../components/error_retry.dart';
 import '../../domain/calculadora/filas_calculadora.dart';
 import 'calculadora_controller.dart';
+import 'package:ulima_plus/services/pantalla_segura.dart';
 
 class CalculadoraPage extends GetView<CalculadoraController> {
   const CalculadoraPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PantallaSegura(child: _contenido(context));
+
+  Widget _contenido(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
     Get.lazyPut(() => CalculadoraController());

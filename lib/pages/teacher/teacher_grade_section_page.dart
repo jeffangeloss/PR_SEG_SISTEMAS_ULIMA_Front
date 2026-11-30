@@ -7,6 +7,7 @@ import '../../configs/course_colors.dart';
 import '../../configs/themes.dart';
 import '../../models/official_grades_models.dart';
 import 'teacher_grade_section_controller.dart';
+import 'package:ulima_plus/services/pantalla_segura.dart';
 
 /// Grilla de calificación de una sección: el profesor toca un alumno y pone
 /// sus notas por evaluación. La nota final se calcula por ponderación.
@@ -16,7 +17,10 @@ class TeacherGradeSectionPage extends StatelessWidget {
   const TeacherGradeSectionPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PantallaSegura(child: _contenido(context));
+
+  Widget _contenido(BuildContext context) {
     final controller = Get.find<TeacherGradeSectionController>();
     final brightness = Theme.brightnessOf(context);
     final accent = courseAccentColor(controller.sectionId);

@@ -4,6 +4,7 @@ import 'package:ulima_plus/components/error_retry.dart';
 import 'package:ulima_plus/configs/themes.dart';
 import 'package:ulima_plus/models/at_risk_student_model.dart';
 import 'package:ulima_plus/pages/teacher/at_risk_students_controller.dart';
+import 'package:ulima_plus/services/pantalla_segura.dart';
 
 class AtRiskStudentsPage extends StatefulWidget {
   final String sectionId;
@@ -72,7 +73,10 @@ class _AtRiskStudentsPageState extends State<AtRiskStudentsPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PantallaSegura(child: _contenido(context));
+
+  Widget _contenido(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final brightness = isDark ? Brightness.dark : Brightness.light;
     final controller = Get.find<AtRiskStudentsController>();

@@ -7,12 +7,16 @@ import 'package:get/get.dart';
 import '../../components/skeleton.dart';
 import '../../configs/themes.dart';
 import 'attendees_controller.dart';
+import 'package:ulima_plus/services/pantalla_segura.dart';
 
 class AttendeesPage extends StatelessWidget {
   const AttendeesPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PantallaSegura(child: _contenido(context));
+
+  Widget _contenido(BuildContext context) {
     final c = Get.find<AttendeesController>();
     final brightness = Theme.brightnessOf(context);
 
