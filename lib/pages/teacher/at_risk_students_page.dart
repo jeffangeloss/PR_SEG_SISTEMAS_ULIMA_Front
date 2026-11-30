@@ -41,6 +41,34 @@ class _AtRiskStudentsPageState extends State<AtRiskStudentsPage> {
     ctrl.loadData(widget.sectionId);
   }
 
+  /// C09: antes de abrir el menú de compartir, avisa que el archivo trae datos
+  /// personales de estudiantes (terceros) y pide confirmación.
+  Future<void> _confirmarExportacion(AtRiskStudentsController ctrl) async {
+    final total = ctrl.impedidoCount + ctrl.enRiesgoCount;
+    final confirm = await Get.dialog<bool>(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Exportar reporte', style: TextStyle(fontWeight: FontWeight.w800)),
+        content: Text(
+          'El archivo trae datos personales de $total estudiante${total == 1 ? '' : 's'} '
+          '(código, nombre y porcentaje de ausencia). Son datos de terceros: '
+          'compártelo solo con quien corresponda y bórralo cuando termines.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Cancelar', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          FilledButton(
+            onPressed: () => Get.back(result: true),
+            child: const Text('Exportar', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) await ctrl.exportCsv();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -72,7 +100,7 @@ class _AtRiskStudentsPageState extends State<AtRiskStudentsPage> {
                 IconButton(
                   icon: const Icon(Icons.file_download_outlined, color: Colors.white),
                   tooltip: 'Exportar CSV',
-                  onPressed: controller.exportCsv,
+                  onPressed: () => _confirmarExportacion(controller),
                 ),
                 if (widget.isProfesor)
                 IconButton(
