@@ -93,6 +93,10 @@ con
 (`gh release upload latest version.json --clobber`). Un build sin cambio de versión no toca el
 archivo.
 
+Desde el Cap. VII (C22), la app solo acepta como `url` un enlace de `github.com` sin puerto ni
+usuario, bajo `meltiruiz/ULima_Frontend_IS2/releases/download/`. Con cualquier otro dominio o ruta,
+`version.json` se trata como inválido y no se avisa (RF-AVV-6).
+
 `[@test] ../../../test/aviso_version/aviso_version_workflow_test.dart`
 
 ### RF-AVV-8. APP_VERSION en la compilación

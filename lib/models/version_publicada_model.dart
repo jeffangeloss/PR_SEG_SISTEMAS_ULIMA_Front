@@ -21,11 +21,38 @@ class VersionPublicada {
   /// La dirección de descarga del APK de [version].
   final Uri url;
 
+  /// El dominio y la ruta de los que sale el APK oficial (C22). Sin esto, un
+  /// version.json alterado podría mandar a la persona a descargar un APK de
+  /// cualquier https.
+  static const String _hostOficial = 'github.com';
+  static const List<String> _rutaOficial = <String>[
+    'meltiruiz',
+    'ULima_Frontend_IS2',
+    'releases',
+    'download',
+  ];
+
+  /// Si [u] es un enlace de descarga de la publicación oficial: https, el host
+  /// exacto, sin puerto ni usuario, bajo la ruta del release y sin «.» ni «..»
+  /// en el camino.
+  static bool esEnlaceOficial(Uri u) {
+    if (u.scheme != 'https' || u.host != _hostOficial) return false;
+    if (u.hasPort || u.userInfo.isNotEmpty) return false;
+    final tramos = u.pathSegments;
+    if (tramos.length <= _rutaOficial.length) return false;
+    if (tramos.any((t) => t == '..' || t == '.')) return false;
+    if (tramos.last.isEmpty) return false;
+    for (var i = 0; i < _rutaOficial.length; i++) {
+      if (tramos[i] != _rutaOficial[i]) return false;
+    }
+    return true;
+  }
+
   /// Lee el objeto de version.json. Devuelve null si falta un campo o si
   /// alguno es inválido (RF-AVV-6), es decir, si `version` no es una cadena
   /// X.Y.Z, `build` no es un entero que no sea negativo o `url` no es una
-  /// dirección https absoluta y con servidor, porque el botón «Descargar» la
-  /// abre fuera de la app.
+  /// dirección https del dominio y la ruta oficiales (C22), porque el botón
+  /// «Descargar» la abre fuera de la app.
   static VersionPublicada? desdeJson(Map<String, dynamic> json) {
     final version = json['version'];
     final build = json['build'];
@@ -34,11 +61,7 @@ class VersionPublicada {
     if (build is! int || build < 0) return null;
     if (url is! String) return null;
     final direccion = Uri.tryParse(url);
-    if (direccion == null ||
-        direccion.scheme != 'https' ||
-        direccion.host.isEmpty) {
-      return null;
-    }
+    if (direccion == null || !esEnlaceOficial(direccion)) return null;
     return VersionPublicada(version: version, build: build, url: direccion);
   }
 }

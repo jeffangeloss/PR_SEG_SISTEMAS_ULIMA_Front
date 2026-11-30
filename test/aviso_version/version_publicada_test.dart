@@ -110,4 +110,51 @@ void main() {
       }
     });
   });
+
+  // C22 (Cap. VII, R03). El botón «Descargar» solo abre enlaces del dominio y
+  // de la ruta de publicación oficial, y no los de cualquier otro https. Los
+  // casos pasan por desdeJson para fallar por aserción y no por compilación.
+  group('VersionPublicada.desdeJson, dominio de descarga (C22)', () {
+    const oficial =
+        'https://github.com/meltiruiz/ULima_Frontend_IS2/releases/download/'
+        'v2.3.0/ulima.apk';
+
+    test('acepta el enlace oficial', () {
+      final json = _valido()..['url'] = oficial;
+      expect(VersionPublicada.desdeJson(json)?.url, Uri.parse(oficial));
+    });
+
+    test('rechaza cualquier otro dominio, usuario, puerto o ruta', () {
+      const ajenas = <String>[
+        'https://github.com/otro/ULima_Frontend_IS2/releases/download/x.apk',
+        'https://github.com/meltiruiz/otro_repo/releases/download/v1/x.apk',
+        'https://github.com/meltiruiz/ULima_Frontend_IS2/releases/download',
+        'https://github.com/meltiruiz/ULima_Frontend_IS2/issues/1/x.apk',
+        'https://github.com.evil.example/meltiruiz/ULima_Frontend_IS2/releases/download/v1/x.apk',
+        'https://github.com@evil.example/meltiruiz/ULima_Frontend_IS2/releases/download/v1/x.apk',
+        'https://evil.example@github.com/meltiruiz/ULima_Frontend_IS2/releases/download/v1/x.apk',
+        'https://github.com:8443/meltiruiz/ULima_Frontend_IS2/releases/download/v1/x.apk',
+        'https://githubusercontent.com/meltiruiz/ULima_Frontend_IS2/releases/download/v1/x.apk',
+        'https://descargas-ulima.example/ulima.apk',
+        'http://github.com/meltiruiz/ULima_Frontend_IS2/releases/download/v1/x.apk',
+      ];
+      for (final url in ajenas) {
+        final json = _valido()..['url'] = url;
+        expect(VersionPublicada.desdeJson(json), isNull, reason: 'url «$url»');
+      }
+    });
+
+    test('rechaza una ruta que sale del prefijo con «..»', () {
+      const url =
+          'https://github.com/meltiruiz/ULima_Frontend_IS2/releases/download/'
+          '../../../otro/repo/x.apk';
+      final json = _valido()..['url'] = url;
+      expect(VersionPublicada.desdeJson(json), isNull);
+      final codificada = _valido()
+        ..['url'] =
+            'https://github.com/meltiruiz/ULima_Frontend_IS2/releases/download/'
+            '%2e%2e/%2e%2e/%2e%2e/otro/repo/x.apk';
+      expect(VersionPublicada.desdeJson(codificada), isNull);
+    });
+  });
 }
