@@ -10,8 +10,10 @@ class AtRiskStudentsPage extends StatefulWidget {
   final String courseName;
   final String sectionCode;
 
-  /// Solo el Profesor titular puede "alertar" (notificar a los alumnos en
-  /// riesgo). El JP puede VER la lista pero no notifica → se le oculta el botón.
+  /// Solo el Profesor titular puede exportar el reporte (C10) y "alertar"
+  /// (notificar a los alumnos en riesgo). El JP puede VER la lista pero no
+  /// exporta ni notifica → se le ocultan los botones. Es obligatorio para que
+  /// ningún llamador lo omita y herede el valor del titular.
   final bool isProfesor;
 
   const AtRiskStudentsPage({
@@ -19,7 +21,7 @@ class AtRiskStudentsPage extends StatefulWidget {
     required this.sectionId,
     required this.courseName,
     required this.sectionCode,
-    this.isProfesor = true,
+    required this.isProfesor,
   });
 
   @override
@@ -97,6 +99,8 @@ class _AtRiskStudentsPageState extends State<AtRiskStudentsPage> {
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // C10: solo el titular exporta. El JP ve la lista y no el botón.
+                if (widget.isProfesor)
                 IconButton(
                   icon: const Icon(Icons.file_download_outlined, color: Colors.white),
                   tooltip: 'Exportar CSV',

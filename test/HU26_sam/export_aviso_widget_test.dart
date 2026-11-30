@@ -54,6 +54,7 @@ Future<_ControladorFalso> _abrir(WidgetTester tester) async {
         sectionId: '42',
         courseName: 'Ingenieria de Software',
         sectionCode: '801',
+        isProfesor: true,
       ),
     ),
   );

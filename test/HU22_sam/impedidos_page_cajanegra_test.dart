@@ -112,6 +112,7 @@ Future<void> abrirPagina(WidgetTester tester) async {
         sectionId: '42',
         courseName: 'Ingenieria de Software',
         sectionCode: '801',
+        isProfesor: true,
       ),
     ),
   );

@@ -149,6 +149,7 @@ void main() {
               sectionId: '301',
               courseName: 'CURSO DE PRUEBA A',
               sectionCode: '801',
+              isProfesor: true,
             ),
           ),
         );
