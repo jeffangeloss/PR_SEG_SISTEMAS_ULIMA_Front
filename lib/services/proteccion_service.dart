@@ -21,7 +21,7 @@ import 'detecciones_service.dart';
 /// (CN=ULima++ Laboratorio, OU=Grupo 4, O=Seguridad de Sistemas, C=PE), en
 /// base64. Es público. Una copia firmada con otra clave no coincide.
 const String hashCertificadoPublicacion =
-    'w8DUkXeoNV3KkYcUu76byaDJDstauBQ19Fe5fEa1HCo=';
+    '+xM6ZDV4fGfV3p5twe5LVa1zj0Ow0vhlG/RBnKR8+pA=';
 
 const String _paquete = 'com.example.ulima_plus';
 

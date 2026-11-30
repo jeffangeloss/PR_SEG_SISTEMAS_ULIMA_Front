@@ -14,7 +14,7 @@ import 'package:freerasp/freerasp.dart';
 import 'package:ulima_plus/services/proteccion_service.dart';
 
 /// El hash SHA-256 del certificado de publicación del laboratorio, en base64.
-const String _hashEsperado = 'w8DUkXeoNV3KkYcUu76byaDJDstauBQ19Fe5fEa1HCo=';
+const String _hashEsperado = '+xM6ZDV4fGfV3p5twe5LVa1zj0Ow0vhlG/RBnKR8+pA=';
 
 void main() {
   late List<String> reportes;
